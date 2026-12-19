@@ -1,0 +1,16 @@
+# GitHub Actions har build pe yahan newTag update karta hai (kustomize edit set image)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: demo-dev
+resources:
+  - ../../base
+  - ingress.yaml
+labels:
+  - pairs: { env: dev }
+images:
+  - name: web
+    newName: ghcr.io/sanjeet1992/demo-web
+    newTag: initial
+  - name: app
+    newName: ghcr.io/sanjeet1992/demo-app
+    newTag: initial

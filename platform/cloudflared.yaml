@@ -1,0 +1,42 @@
+# Cloudflare Tunnel connector (cluster ke andar). Outbound-only connection:
+# na public IP chahiye, na router port-forward.
+# Secret 'cloudflared-token' setup.ps1 banata hai (-TunnelToken se).
+# Public hostnames Cloudflare dashboard me set hote hain (README dekho) - sab ko Traefik pe bhejo:
+#   http://traefik.traefik.svc.cluster.local:80
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudflared
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: cloudflared }
+  template:
+    metadata:
+      labels: { app: cloudflared }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:latest   # chaaho to specific version pin karo
+          args: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef: { name: cloudflared-token, key: token }
+          livenessProbe:
+            httpGet: { path: /ready, port: 2000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits:   { memory: 128Mi }

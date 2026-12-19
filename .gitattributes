@@ -1,0 +1,3 @@
+# Windows pe bhi LF line endings (YAML/shell safe)
+* text=auto eol=lf
+*.ps1 text eol=crlf

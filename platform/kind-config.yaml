@@ -1,0 +1,16 @@
+# kind create cluster --name demo --config platform/kind-config.yaml
+# Windows host ka port 80/443 -> kind node ka NodePort 30080/30443 -> Traefik
+# Port 80 already busy ho (IIS/Skype etc.) to hostPort 8080/8443 kar do.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: demo
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 80
+        protocol: TCP
+      - containerPort: 30443
+        hostPort: 443
+        protocol: TCP
+  - role: worker

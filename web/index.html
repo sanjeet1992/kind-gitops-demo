@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EKS Demo — Jenkins + ArgoCD</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+    .card { background: #1e293b; padding: 2rem 2.5rem; border-radius: 12px; max-width: 520px; }
+    h1 { margin-top: 0; font-size: 1.4rem; }
+    pre { background: #0b1220; padding: 1rem; border-radius: 8px; overflow-x: auto; }
+    button { background: #38bdf8; border: 0; padding: .6rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🚀 Web (nginx) → App (Node.js) on kind (local)</h1>
+    <p>CI: GitHub Actions → GHCR &nbsp;|&nbsp; CD: ArgoCD (GitOps)</p>
+    <button onclick="callApi()">Call /api/hello</button>
+    <pre id="out">click karo…</pre>
+  </div>
+  <script>
+    async function callApi() {
+      const out = document.getElementById('out');
+      try {
+        const r = await fetch('/api/hello');
+        out.textContent = JSON.stringify(await r.json(), null, 2);
+      } catch (e) { out.textContent = 'Error: ' + e; }
+    }
+    callApi();
+  </script>
+</body>
+</html>

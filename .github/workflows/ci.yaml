@@ -1,0 +1,126 @@
+# CI: web + app image build -> GHCR push -> k8s/overlays/dev me tag bump (GitOps)
+# CD: kind cluster ke andar ArgoCD Git ko poll karke deploy karta hai (cluster ko GitHub se koi inbound access nahi chahiye)
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "app/**"
+      - ".github/workflows/ci.yaml"
+  workflow_dispatch:
+    inputs:
+      promote_prod:
+        description: "Dev ke baad prod pe bhi promote karein?"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write     # k8s/ me tag commit karne ke liye
+  packages: write     # GHCR push
+
+concurrency:
+  group: ci-cd-main
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+      owner: ${{ steps.t.outputs.owner }}
+    steps:
+      - id: t
+        run: |
+          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"   # GHCR ko lowercase chahiye
+
+  build:
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        svc: [web, app]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push ${{ matrix.svc }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.svc }}
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ghcr.io/${{ needs.meta.outputs.owner }}/demo-${{ matrix.svc }}:${{ needs.meta.outputs.tag }}
+            ghcr.io/${{ needs.meta.outputs.owner }}/demo-${{ matrix.svc }}:latest
+          build-args: |
+            APP_VERSION=${{ needs.meta.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.svc }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.svc }}
+
+  deploy-dev:
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: imranismail/setup-kustomize@v2
+
+      - name: Bump image tags in dev overlay
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+          OWNER: ${{ needs.meta.outputs.owner }}
+        run: |
+          cd k8s/overlays/dev
+          kustomize edit set image \
+            web=ghcr.io/${OWNER}/demo-web:${TAG} \
+            app=ghcr.io/${OWNER}/demo-app:${TAG}
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kustomization.yaml
+          git commit -m "deploy(dev): web/app -> ${TAG} [skip ci]" || { echo "No change"; exit 0; }
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "### ✅ Dev updated to \`${TAG}\` — ArgoCD ~60s me sync karega" >> "$GITHUB_STEP_SUMMARY"
+
+  promote-prod:
+    if: github.event_name == 'workflow_dispatch' && inputs.promote_prod
+    needs: [meta, deploy-dev]
+    runs-on: ubuntu-latest
+    environment: production        # Settings -> Environments -> production -> Required reviewers = approval gate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: imranismail/setup-kustomize@v2
+
+      - name: Bump image tags in prod overlay
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+          OWNER: ${{ needs.meta.outputs.owner }}
+        run: |
+          git pull --rebase origin main
+          cd k8s/overlays/prod
+          kustomize edit set image \
+            web=ghcr.io/${OWNER}/demo-web:${TAG} \
+            app=ghcr.io/${OWNER}/demo-app:${TAG}
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kustomization.yaml
+          git commit -m "release(prod): web/app -> ${TAG} [skip ci]" || { echo "No change"; exit 0; }
+          git push origin HEAD:main
+          echo "### 🚀 Prod overlay -> \`${TAG}\`. ArgoCD UI me demo-prod SYNC karo." >> "$GITHUB_STEP_SUMMARY"

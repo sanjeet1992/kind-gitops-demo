@@ -1,0 +1,22 @@
+# Ingress controller = Traefik (ingress-nginx retire ho chuka hai, isliye Traefik)
+# helm upgrade --install traefik traefik/traefik -n traefik --create-namespace -f platform/traefik-values.yaml
+service:
+  spec:
+    type: NodePort
+
+ports:
+  web:
+    nodePort: 30080
+  websecure:
+    nodePort: 30443
+
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+
+# kind control-plane pe schedule ho (extraPortMappings wahi hain) - NodePort har node pe khulta hai, so optional
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule

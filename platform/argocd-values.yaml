@@ -1,0 +1,20 @@
+# helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace -f platform/argocd-values.yaml
+configs:
+  params:
+    server.insecure: true          # TLS Traefik / Cloudflare pe terminate hota hai
+  cm:
+    timeout.reconciliation: 60s    # Git ko har 60s poll karega (default 180s). Webhook lagao to instant.
+
+dex:
+  enabled: false                   # local demo - SSO nahi chahiye
+
+# Laptop resources bachane ke liye
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+server:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
