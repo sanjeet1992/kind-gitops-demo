@@ -20,3 +20,12 @@ tolerations:
   - key: node-role.kubernetes.io/control-plane
     operator: Exists
     effect: NoSchedule
+
+# NodePort pe Ingress ko address nahi milta, aur ArgoCD aise Ingress ko hamesha "Progressing" dikhata hai.
+# 127.0.0.1 publish karne se Ingress status bhar jaata hai aur app Healthy dikhti hai.
+providers:
+  kubernetesIngress:
+    publishedService:
+      enabled: false
+    ingressEndpoint:
+      ip: 127.0.0.1
