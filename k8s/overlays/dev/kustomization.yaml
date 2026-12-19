@@ -3,14 +3,15 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: demo-dev
 resources:
-  - ../../base
-  - ingress.yaml
+- ../../base
+- ingress.yaml
 labels:
-  - pairs: { env: dev }
+- pairs:
+    env: dev
 images:
-  - name: web
-    newName: ghcr.io/sanjeet1992/demo-web
-    newTag: initial
-  - name: app
-    newName: ghcr.io/sanjeet1992/demo-app
-    newTag: initial
+- name: app
+  newName: ghcr.io/sanjeet1992/demo-app
+  newTag: sha-5230924
+- name: web
+  newName: ghcr.io/sanjeet1992/demo-web
+  newTag: sha-5230924
